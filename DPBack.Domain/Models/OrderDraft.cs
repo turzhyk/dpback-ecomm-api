@@ -2,9 +2,17 @@
 
 public class OrderDraft
 {
-    public Guid Id { get; set; }
-    public Guid? OrderId { get; set; }
-    public Guid IdempotencyKey { get; set; }
-    public Guid CustomerId { get; set; }
-    public bool IsUsed { get; set; } = false;
+    public Guid Id { get;  private set; }
+    public Guid? OrderId { get;  private set; }
+    public Guid IdempotencyKey { get; private set; }
+    public Guid CustomerId { get;  private set; }
+    public Customer Customer { get; private set; } = null!;
+    public bool IsUsed { get;  private set; } = false;
+
+    public static OrderDraft Create(Guid idempotency, Guid customerId) => new()
+    {
+        Id = Guid.NewGuid(),
+        IdempotencyKey = idempotency,
+        CustomerId = customerId
+    };
 }

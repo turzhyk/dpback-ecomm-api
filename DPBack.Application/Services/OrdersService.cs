@@ -20,40 +20,13 @@ namespace DPBack.Application.Services
         IPaymentService paymentService,
         IPriceCalcService priceCalcService,
         ILogger<OrdersService> logger,
-        IProductConfigMapperResolver optionsMapper,
-        IMemoryCache cache)
+        IMemoryCache cache,
+        TimeProvider time)
         : IOrdersService
 
     {
         private const string OrdersCacheKey = "all_orders_cache";
 
-        private static readonly Dictionary<OrderStatus, OrderStatus[]> AllowedTransitions = new()
-        {
-            { OrderStatus.New, [OrderStatus.InProgress, OrderStatus.Cancelled] },
-            {
-                OrderStatus.InProgress, [OrderStatus.Produced, OrderStatus.InProgress]
-            },
-            {
-                OrderStatus.Produced, [OrderStatus.Packing, OrderStatus.ReadyForShipping]
-            },
-            {
-                OrderStatus.Packing, [OrderStatus.ReadyForShipping]
-            },
-            { OrderStatus.ReadyForShipping, [OrderStatus.InDelivery] },
-            { OrderStatus.InDelivery, [OrderStatus.Done] },
-            { OrderStatus.Done, [] }
-        };
-
-
-        // public ValueTask<IReadOnlyList<OrderResponse>> GetAllAsync(CancellationToken cToken)
-        // {
-        //     if (cache.TryGetValue(OrdersCacheKey, out IReadOnlyList<OrderResponse>? cachedOrders) &&
-        //         cachedOrders != null)
-        //     {
-        //         return new ValueTask<IReadOnlyList<OrderResponse>>(cachedOrders);
-        //     }
-        //     else return new ValueTask<IReadOnlyList<OrderResponse>>(FetchAndCatchAllOrdersAsync( cToken));
-        // }
 
         private async Task<PagedResponse<OrderResponse>> FetchAndCatchAllFilteredOrdersAsync(
             OrdersFilteredRequestDto request, CancellationToken cToken)
@@ -106,14 +79,17 @@ namespace DPBack.Application.Services
             }
             else
             {
+                var customer = await ordersRepo.GetCustomerAsync(request.CustomerId, cToken);
+                if (customer is null)
+                    throw new CustomerDoesNotExistException();
                 customerId = request.CustomerId;
             }
 
-            var id = Guid.NewGuid();
-            var draft = new OrderDraft
-                { Id = id, CustomerId = customerId, IdempotencyKey = request.IdempotencyKey };
-            var result = await ordersRepo.CreateDraftAsync(draft, cToken);
-            return id;
+
+            var draft = OrderDraft.Create(request.IdempotencyKey, customerId);
+
+            var result = await ordersRepo.AddDraftAsync(draft, cToken);
+            return draft.Id;
         }
 
         public async Task<OrderResponse> GetByIdAsync(Guid userId, Guid orderId, CancellationToken cToken)
@@ -133,6 +109,7 @@ namespace DPBack.Application.Services
             CancellationToken cToken)
         {
             cToken.ThrowIfCancellationRequested();
+            var now = time.GetUtcNow().UtcDateTime;
             var draft = await ordersRepo.GetDraftByIdempotencyAsync(request.IdempotencyKey, cToken);
             if (draft is null)
                 throw new AggregateException("Cannot create an order without draft");
@@ -140,17 +117,17 @@ namespace DPBack.Application.Services
 
             var customer = userRole == UserRole.User
                 ? await ordersRepo.GetCustomerByUserIdAsync(userId, cToken)
-                : await ordersRepo.GetCustomerByUserIdAsync(request.CustomerId, cToken);
+                : await ordersRepo.GetCustomerAsync(request.CustomerId, cToken);
             if (customer is null)
-                    throw new CustomerDoesNotExistException($"customer does not exist");
+                throw new CustomerDoesNotExistException($"customer does not exist");
             var items = request.Items.Select(i => new OrderItem
             {
                 Id = Guid.NewGuid(),
                 Quantity = i.Quantity,
                 Type = i.Type,
-                Options = optionsMapper.Map(i.Type, i.Options),
+                Options = i.Options,
             }).ToList();
-            
+
             decimal totalPrice = 0;
             foreach (var i in items)
             {
@@ -163,57 +140,27 @@ namespace DPBack.Application.Services
 
             if (totalPrice == 0)
                 throw new InvalidOperationException("PRICE IS 0, CHECK CALCULATORS");
-            
+
             var paymentStatus = request.Paid ? OrderPaymentStatus.Paid : OrderPaymentStatus.Waiting;
-            var orderId = Guid.NewGuid();
-            var history = new List<OrderHistoryElement>
-            {
-                new OrderHistoryElement
-                {
-                    OrderId = orderId,
-                    Status = OrderStatus.New,
-                    ChangedAt = DateTime.UtcNow,
-                    AuthorLogin = userId.ToString(),
-                    Id = Guid.NewGuid()
-                }
-            };
-         
-            var order = new Order(
-                orderId,
-                0,
-                request.Desc,
-                totalPrice,
-                customer.Id,
-                items,
-                userId,
-                DateTime.UtcNow,
-                false,
-                status: OrderStatus.New,
-                paymentStatus: paymentStatus,
-                history,
-                draft.Id
-            );
+            var order = Order.Create(request.Desc, totalPrice, customer.Id, items, now, paymentStatus, draft.Id);
 
             try
             {
-                await ordersRepo.Create(order, cToken);
+                await ordersRepo.AddAsync(order, cToken);
             }
             catch (OrderAlreadyExistsException e)
             {
                 return new CreateOrderResponse(order.Id);
             }
-            
+
             cache.Remove(OrdersCacheKey);
-            logger.LogInformation("Order {orderId} created", orderId);
+            logger.LogInformation("Order {orderId} created", order.Id);
+
             if (paymentStatus == OrderPaymentStatus.Paid)
-            {
                 return new CreateOrderResponse(order.Id);
-            }
-            else
-            {
-                var paymentUrl = await paymentService.CreatePaymentAsync(order.Id.ToString(), totalPrice, cToken);
-                return new CreateOrderResponse(order.Id, paymentUrl);
-            }
+
+            var paymentUrl = await paymentService.CreatePaymentAsync(order.Id.ToString(), totalPrice, cToken);
+            return new CreateOrderResponse(order.Id, paymentUrl);
         }
 
         public async Task ChangeStatusAsync(Guid orderId, string author, OrderStatus newStatus,
@@ -228,25 +175,7 @@ namespace DPBack.Application.Services
             // if (order.AssignedTo != author)
             //     throw new StatusChangeNotAllowedException();
 
-
-            if (AllowedTransitions[order.Status].Contains(newStatus))
-            {
-                var newAuthor = newStatus == OrderStatus.InProgress ? author : "";
-                var history = new OrderHistoryElement
-                {
-                    Id = Guid.NewGuid(),
-                    OrderId = orderId,
-                    Status = newStatus,
-                    Message = $"The order status changed from {order.Status} to {newStatus}",
-                    AuthorLogin = author,
-                    ChangedAt = DateTime.UtcNow
-                };
-                await ordersRepo.ChangeStatus(orderId, author, newStatus, history, cToken);
-
-                cache.Remove(OrdersCacheKey);
-            }
-            else
-                throw new StatusChangeNotAllowedException();
+            throw new NotImplementedException();
         }
 
         public async Task<OrderPaymentStatus> GetPaymentStatusAsync(Guid orderId, CancellationToken cToken)
@@ -262,45 +191,31 @@ namespace DPBack.Application.Services
             var order = await ordersRepo.GetById(orderId, cToken);
             if (order == null)
                 throw new KeyNotFoundException($"Order with id {orderId} not found");
-            if (order.PaymentStatus == status)
-                throw new StatusChangeNotAllowedException();
+            var result = order.SetPaymentStatus(status);
 
             logger.LogInformation("Changing order {orderId} payment status from {oldStatus} to {newStatus}",
                 orderId, order.PaymentStatus, status);
-            await ordersRepo.SetPaymentStatus(orderId, status, cToken);
+            await ordersRepo.SaveChangesAsync(cToken);
             cache.Remove(OrdersCacheKey);
         }
 
-        public async Task AssignToUserAsync(Guid orderId, string author, CancellationToken cToken)
+        public async Task AssignToOperatorAsync(Guid orderId, Guid userId, CancellationToken cToken)
         {
             var order = await ordersRepo.GetById(orderId, cToken);
             if (order == null)
                 throw new KeyNotFoundException($"Order with id {orderId} not found");
-
-            await ordersRepo.AssignOrderWithStatus(
-                orderId,
-                author,
-                new OrderHistoryElement
-                {
-                    Id = Guid.NewGuid(),
-                    OrderId = orderId,
-                    Status = order.Status,
-                    Message = $"The order is now processed by {author}",
-                    AuthorLogin = author,
-                    ChangedAt = DateTime.UtcNow
-                }, cToken);
+            var now = time.GetUtcNow().UtcDateTime;
+            var result = order.AssignToUser(userId, now);
+            await ordersRepo.SaveChangesAsync(cToken);
         }
 
         public async Task<CustomerResponseDto> CreateCustomerAsync(CustomerCreateRequest request,
             CancellationToken cToken)
         {
-            var customer = new Customer
-            {
-                Id = Guid.NewGuid(), Name = request.Name, Phone = request.Phone, Email = request.Email,
-                UserId = Guid.Empty
-            };
+            var customer = Customer.Create(request.Name, request.Phone, request.Email);
 
-            var result = await ordersRepo.CreateCustomerAsync(customer, cToken);
+
+            var result = await ordersRepo.AddCustomerAsync(customer, cToken);
             logger.LogInformation("Created customer {customerId}", result);
             return new CustomerResponseDto(customer.Id, customer.Name, customer.Phone, customer.Email, null);
         }
@@ -340,9 +255,9 @@ namespace DPBack.Application.Services
             var order = await ordersRepo.GetById(id, cToken);
             if (order is null)
                 throw new OrderDoesNotExistException(id);
-            if (order.Status == OrderStatus.Done)
-                throw new StatusChangeNotAllowedException($"Unable to change order {id} status.");
-            await ordersRepo.SuspendOrderAsync(id, cToken);
+
+            var result = order.Suspend();
+            await ordersRepo.SaveChangesAsync(cToken);
         }
 
 
@@ -358,44 +273,54 @@ namespace DPBack.Application.Services
             return addresses.Select(a => a.ToDto()).ToList();
         }
 
-        public async Task<Guid> AddCustomerAddressAsync(Guid userId, CustomerAddressCreateRequest request,
+        public async Task<Guid> AddCustomerAddressAsync(Guid userId, UserRole role, CustomerAddressCreateRequest request,
             CancellationToken cToken)
         {
-            var userExists = await ordersRepo.CustomerExistsAsync(userId, cToken);
-            if (!userExists)
+            var customer = await ordersRepo.GetCustomerAsync(request.CustomerId, cToken);
+            if (customer is null)
                 throw new KeyNotFoundException("user not found");
-            var guid = Guid.NewGuid();
-            var userAddress = new CustomerAddress(guid, userId, request.Country, request.City, request.Street,
+            if (role == UserRole.User)
+                if (customer.UserId != userId)
+                    throw new KeyNotFoundException("user not found");
+
+            var userAddress = customer.AddAddress(request.Country, request.City, request.Street,
                 request.BuildingNumber, request.ApartmentNumber, request.PostalCode, request.PhoneNumber, request.Email,
                 request.Options);
-            await ordersRepo.AddCustomerAddressAsync(userAddress, cToken);
-            return guid;
+            await ordersRepo.SaveChangesAsync(cToken);
+            return userAddress.Id;
         }
 
-        public async Task DeleteCustomerAddress(Guid addressId, CancellationToken cToken)
-        {
-            await ordersRepo.DeleteCustomerAddress(addressId, cToken);
-        }
-
-        public async Task ModifyCustomerAddressAsync(Guid addressId, CustomerAddressModifyRequest request,
+        public async Task DeleteCustomerAddress(Guid userId, CustomerAddressDeleteRequest request,
             CancellationToken cToken)
         {
-            var address = await ordersRepo.GetCustomerAddressByIdAsync(addressId, cToken);
-            if (address is null)
-                throw new KeyNotFoundException("address not found");
+            var customer = await ordersRepo.GetCustomerByUserIdAsync(userId, cToken);
+            if (customer == null)
+                throw new KeyNotFoundException("user not found");
+            customer.DeleteAddress(request.AddressId);
+            await ordersRepo.SaveChangesAsync(cToken);
+        }
 
+        public async Task ModifyCustomerAddressAsync(Guid userId, UserRole role, Guid addressId,
+            CustomerAddressModifyRequest request,
+            CancellationToken cToken)
+        {
+            Customer? targetCustomer = null;
+            if ((role == UserRole.Manager || role == UserRole.Admin) && request.CustomerId is not null)
+            {
+                targetCustomer = await ordersRepo.GetCustomerAsync(request.CustomerId.Value, cToken);
+            }
+            else
+            {
+                targetCustomer = await ordersRepo.GetCustomerByUserIdAsync(userId, cToken);
+            }
 
-            address.Country = request.Country ?? address.Country;
-            address.City = request.City ?? address.City;
-            address.Street = request.Street ?? address.Street;
-            address.BuildingNumber = request.BuildingNumber ?? address.BuildingNumber;
-            address.ApartmentNumber = request.ApartmentNumber ?? address.ApartmentNumber;
-            address.PostalCode = request.PostalCode ?? address.PostalCode;
-            address.PhoneNumber = request.PhoneNumber ?? address.PhoneNumber;
-            address.Email = request.Email ?? address.Email;
-            address.Options = request.Options ?? address.Options;
-
-            await ordersRepo.UpdateCustomerAddressAsync(addressId, address, cToken);
+            if (targetCustomer is null)
+                throw new KeyNotFoundException("customer or address not found");
+            
+            targetCustomer.ModifyAddress(addressId, request.Country, request.City, request.Street,
+                request.BuildingNumber, request.ApartmentNumber, request.PostalCode, request.PhoneNumber, request.Email,
+                request.Options);
+            await ordersRepo.SaveChangesAsync(cToken);
         }
 
         public async Task<string?> GetPaymentLinkAsync(Guid orderId, CancellationToken cToken)

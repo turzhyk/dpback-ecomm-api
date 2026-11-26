@@ -14,7 +14,7 @@ namespace DPBack.API.Controllers
     public class OrdersController(
         IOrdersService service,
         IReceiptService receiptService
-       ) : ControllerBase
+    ) : ControllerBase
     {
         private Guid? GetCurrentUserId()
         {
@@ -33,9 +33,8 @@ namespace DPBack.API.Controllers
             }
 
             return null;
-
         }
-        
+
         [HttpGet]
         [Authorize]
         public async Task<ActionResult<List<OrderResponse>>> GetOrdersFiltered(
@@ -62,7 +61,7 @@ namespace DPBack.API.Controllers
         public async Task<ActionResult> AssignOrderToWorker(Guid id, [FromBody] AssignOrderRequest request,
             CancellationToken cToken)
         {
-            await service.AssignToUserAsync(id, request.AuthorLogin, cToken);
+            await service.AssignToOperatorAsync(id, request.AuthorLogin, cToken);
             return Ok();
         }
 
@@ -79,10 +78,17 @@ namespace DPBack.API.Controllers
         }
 
         [HttpPost("/drafts")]
-        public async Task<ActionResult> CreateOrderDraft([FromBody] Guid id)
+        public async Task<ActionResult<Guid>> CreateOrderDraft([FromBody] CreateOrderDraftRequest request,
+            CancellationToken cToken)
         {
-            throw new NotImplementedException();
+            var userId = GetCurrentUserId();
+            var userRole = GetCurrentUserRole();
+            if (userId is null || userRole is null)
+                return Unauthorized();
+            var result = await service.CreateDraftAsync(userId.Value, userRole.Value, request, cToken);
+            return Ok(result);
         }
+
         [HttpPost]
         public async Task<ActionResult<CreateOrderResponse>> CreateOrder([FromBody] CreateOrderRequest request,
             CancellationToken cToken)
@@ -92,7 +98,8 @@ namespace DPBack.API.Controllers
             if (userId is null)
                 return Unauthorized();
             // var userId = GetCurrentUserId();
-            var response = await service.CreateAsync(userId.GetValueOrDefault(), userRole.GetValueOrDefault(), request, cToken);
+            var response = await service.CreateAsync(userId.GetValueOrDefault(), userRole.GetValueOrDefault(), request,
+                cToken);
             return Ok(response);
         }
 

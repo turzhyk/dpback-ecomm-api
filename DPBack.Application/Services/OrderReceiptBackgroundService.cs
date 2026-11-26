@@ -3,6 +3,7 @@ using System.Threading.Channels;
 using DPBack.Application.Abstractions;
 using DPBack.Application.Options;
 using DPBack.Domain.Enums;
+using DPBack.Domain.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -51,7 +52,11 @@ public class OrderReceiptBackgroundService(
             var (resultPdf, fileName, targetEmail) = await receiptService.GetReceiptFileAsync(orderId, cToken);
             var sender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
             await sender.SendReceiptEmailAsync(targetEmail, resultPdf, fileName, _smtpOptions, cToken);
-            await repo.ChangeOrderReceiptStatusAsync(id, OrderReceiptStatus.Done, cToken);
+            var orderReceiptTask = await repo.GetOrderReceiptTaskAsync(id, cToken);
+            if(orderReceiptTask is null)
+                return;
+            orderReceiptTask.ChangeStatus(OrderReceiptStatus.Done);
+            await repo.SaveChangesAsync(cToken);
             logger.LogInformation($"Finished receipt for {id}");
         }
         catch (Exception e)

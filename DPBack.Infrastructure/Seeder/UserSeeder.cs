@@ -1,8 +1,6 @@
 using DPBack.Domain.Enums;
 using DPBack.Domain.Models;
 using DPBack.Infrastructure.Contexts;
-using DPBack.Infrastructure.Entities;
-using DPBack.Infrastructure.Entities.Accounts;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 
@@ -24,8 +22,8 @@ public static class UserSeeder
                 CreatedAt = DateTime.UtcNow
             };
             var password = passwordHasher.HashPassword(admin, configuration["Accounts:BaseAdminPassword"]??"xxxx");
-            var entity = new UserEntity(admin.Id, admin.Login, password, admin.Email, admin.Role, admin.CreatedAt);
-            context.Users.Add(entity);
+            admin.SetPasswordHash(password);
+            context.Users.Add(admin);
         }
 
         if (!context.Users.Any(x => x.Login == "worker1"))
@@ -40,8 +38,8 @@ public static class UserSeeder
                 CreatedAt = DateTime.UtcNow
             };
             var password = passwordHasher.HashPassword(worker, configuration["Accounts:BaseWorkerPassword"]??"xxxx");
-            var entity = new UserEntity(worker.Id, worker.Login, password, worker.Email, worker.Role, worker.CreatedAt);
-            context.Users.Add(entity);
+            worker.SetPasswordHash(password);
+            context.Users.Add(worker);
         }
         if (!context.Users.Any(x => x.Login == "customer1"))
         {
@@ -55,8 +53,8 @@ public static class UserSeeder
                 CreatedAt = DateTime.UtcNow
             };
             var password = passwordHasher.HashPassword(customer, configuration["Accounts:BaseCustomerPassword"]??"xxxx");
-            var entity = new UserEntity(customer.Id, customer.Login, password, customer.Email, customer.Role, customer.CreatedAt);
-            context.Users.Add(entity);
+            customer.SetPasswordHash(password);
+            context.Users.Add(customer);
         }
 
         await context.SaveChangesAsync();

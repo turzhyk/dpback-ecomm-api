@@ -8,13 +8,9 @@ public interface IUsersRepository
     Task<User?> GetByEmailAsync(string email, CancellationToken cToken);
     Task<bool> UserWithIdExistsAsync(Guid id, CancellationToken cToken);
     Task<User?> GetByIdAsync(Guid id, CancellationToken cToken);
-
-   
-    Task AddRefreshTokenAsync(User user, string token, CancellationToken cToken);
+    
+    Task AddRefreshTokenAsync(RefreshToken token, CancellationToken cToken);
     Task<RefreshToken?> GetRefreshTokenByTokenAsync(string token, CancellationToken cToken);
-
-    Task<(RefreshToken?, User?)> GetRefreshTokenWithUserByTokenAsync(string token, CancellationToken cToken);
-    Task SetTokenRevokedAsync(string token, CancellationToken cToken);
-    Task<int> DeleteExpiredTokensAsync( CancellationToken cToken);
+    Task<int> DeleteExpiredTokensAsync(DateTime now, CancellationToken cToken);
     Task SaveChangesAsync(CancellationToken cToken);
 }

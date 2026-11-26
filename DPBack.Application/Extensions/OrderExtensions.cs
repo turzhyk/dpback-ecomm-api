@@ -27,7 +27,7 @@ public static class OrderExtensions
                 Status = h.Status.ToString(),
                 Message= h.Message,
                 ChangedAt = h.ChangedAt,
-                AuthorId = h.AuthorLogin
+                AuthorId = h.AuthorId
             }).ToList(),
             AssignedTo = o.AssignedTo,
             CreatedAt = o.CreatedAt,

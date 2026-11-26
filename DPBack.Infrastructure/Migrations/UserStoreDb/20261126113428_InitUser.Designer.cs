@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace DPBack.Infrastructure.Migrations.UserStoreDb
 {
     [DbContext(typeof(UserStoreDbContext))]
-    [Migration("20260909120005_AddUserCompany")]
-    partial class AddUserCompany
+    [Migration("20261126113428_InitUser")]
+    partial class InitUser
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -25,7 +25,84 @@ namespace DPBack.Infrastructure.Migrations.UserStoreDb
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("DPBack.Infrastructure.Entities.RefreshTokenEntity", b =>
+            modelBuilder.Entity("DPBack.Domain.Models.Customer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CompanyName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Nip")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Regon")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Customer");
+                });
+
+            modelBuilder.Entity("DPBack.Domain.Models.CustomerAddress", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ApartmentNumber")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BuildingNumber")
+                        .HasColumnType("text");
+
+                    b.Property<string>("City")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Country")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Options")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PostalCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Street")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.ToTable("Addresses");
+                });
+
+            modelBuilder.Entity("DPBack.Domain.Models.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -51,53 +128,7 @@ namespace DPBack.Infrastructure.Migrations.UserStoreDb
                     b.ToTable("RefreshTokens");
                 });
 
-            modelBuilder.Entity("DPBack.Infrastructure.Entities.UserAdressEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("ApartmentNumber")
-                        .HasColumnType("text");
-
-                    b.Property<string>("BuildingNumber")
-                        .HasColumnType("text");
-
-                    b.Property<string>("City")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Country")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Email")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Options")
-                        .HasColumnType("text");
-
-                    b.Property<string>("PhoneNumber")
-                        .HasColumnType("text");
-
-                    b.Property<string>("PostalCode")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Street")
-                        .HasColumnType("text");
-
-                    b.Property<Guid?>("UserEntityId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserEntityId");
-
-                    b.ToTable("Adresses");
-                });
-
-            modelBuilder.Entity("DPBack.Infrastructure.Entities.UserEntity", b =>
+            modelBuilder.Entity("DPBack.Domain.Models.User", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -126,9 +157,20 @@ namespace DPBack.Infrastructure.Migrations.UserStoreDb
                     b.ToTable("Users");
                 });
 
-            modelBuilder.Entity("DPBack.Infrastructure.Entities.RefreshTokenEntity", b =>
+            modelBuilder.Entity("DPBack.Domain.Models.CustomerAddress", b =>
                 {
-                    b.HasOne("DPBack.Infrastructure.Entities.UserEntity", "User")
+                    b.HasOne("DPBack.Domain.Models.Customer", "Customer")
+                        .WithMany("Addresses")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("DPBack.Domain.Models.RefreshToken", b =>
+                {
+                    b.HasOne("DPBack.Domain.Models.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -137,16 +179,9 @@ namespace DPBack.Infrastructure.Migrations.UserStoreDb
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("DPBack.Infrastructure.Entities.UserAdressEntity", b =>
+            modelBuilder.Entity("DPBack.Domain.Models.Customer", b =>
                 {
-                    b.HasOne("DPBack.Infrastructure.Entities.UserEntity", null)
-                        .WithMany("Adresses")
-                        .HasForeignKey("UserEntityId");
-                });
-
-            modelBuilder.Entity("DPBack.Infrastructure.Entities.UserEntity", b =>
-                {
-                    b.Navigation("Adresses");
+                    b.Navigation("Addresses");
                 });
 #pragma warning restore 612, 618
         }

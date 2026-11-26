@@ -4,6 +4,7 @@ namespace DPBack.Application.Contracts
 {
     public record CustomerAddressCreateRequest
     {
+        public Guid CustomerId { get; init; }
         public required string Country { get; init; }
         public required string City { get; init; }
         public required string Street { get; init; }

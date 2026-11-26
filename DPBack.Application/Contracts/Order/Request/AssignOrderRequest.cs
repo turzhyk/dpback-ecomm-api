@@ -1,4 +1,4 @@
 ﻿namespace DPBack.Application.Contracts;
 
 
-public record AssignOrderRequest(Guid OrderId, string AuthorLogin);
+public record AssignOrderRequest(Guid OrderId, Guid AuthorLogin);

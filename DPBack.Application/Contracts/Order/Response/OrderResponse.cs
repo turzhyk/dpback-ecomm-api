@@ -9,7 +9,7 @@ namespace DPBack.Application.Contracts.Order.Response
         public string? Desc { get; set; }
         public decimal Price { get; set; }
         public required List<OrderItemResponse> Items { get; set; }
-        public Guid AssignedTo { get; set; }
+        public Guid? AssignedTo { get; set; }
         public DateTime CreatedAt { get; set; }
         public bool IsSuspended { get; set; }
         public OrderStatus Status { get; set; }

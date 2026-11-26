@@ -23,7 +23,8 @@ public class PriceCalcService(PriceCalculatorStrategy strategy, IProductConfigMa
     public decimal Calculate(OrderItem item)
     {
         var calculator = strategy.Get(item.Type);
-        var result = calculator.CalculateUnitPrice(item.Options);
+        var config = item.Options is null ? null : mapperResolver.Map(item.Type, item.Options.Value);
+        var result = calculator.CalculateUnitPrice(config);
         return result;
     }
 }

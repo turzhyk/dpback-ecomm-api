@@ -1,6 +1,4 @@
-﻿
-
-using DPBack.Application.Contracts;
+﻿using DPBack.Application.Contracts;
 using DPBack.Application.Contracts.Customers;
 using DPBack.Application.Contracts.Order.Response;
 using DPBack.Application.Contracts.User.Response;
@@ -11,11 +9,17 @@ namespace DPBack.Application.Abstractions
 {
     public interface IOrdersService
     {
-        Task<Guid> CreateDraftAsync(Guid userId, UserRole userRole,CreateOrderDraftRequest request, CancellationToken cToken);
-        Task<CreateOrderResponse> CreateAsync(Guid userId, UserRole userRole,CreateOrderRequest createOrder, CancellationToken cToken);
-        ValueTask<PagedResponse<OrderResponse>> GetFilteredAsync(OrdersFilteredRequestDto request, CancellationToken cToken);
-        Task<OrderResponse> GetByIdAsync(Guid userId,Guid orderId, CancellationToken cToken);
-        Task AssignToUserAsync(Guid orderId, string author, CancellationToken cToken);
+        Task<Guid> CreateDraftAsync(Guid userId, UserRole userRole, CreateOrderDraftRequest request,
+            CancellationToken cToken);
+
+        Task<CreateOrderResponse> CreateAsync(Guid userId, UserRole userRole, CreateOrderRequest createOrder,
+            CancellationToken cToken);
+
+        ValueTask<PagedResponse<OrderResponse>> GetFilteredAsync(OrdersFilteredRequestDto request,
+            CancellationToken cToken);
+
+        Task<OrderResponse> GetByIdAsync(Guid userId, Guid orderId, CancellationToken cToken);
+        Task AssignToOperatorAsync(Guid orderId, Guid userId, CancellationToken cToken);
         Task SetPaymentStatusAsync(Guid orderId, OrderPaymentStatus status, CancellationToken cToken);
         Task<OrderPaymentStatus> GetPaymentStatusAsync(Guid orderId, CancellationToken cToken);
 
@@ -27,11 +31,14 @@ namespace DPBack.Application.Abstractions
         Task<CustomersResponseDto> GetAllCustomersAsync(CancellationToken cToken);
         Task<CustomerResponseDto?> GetCustomerByPhoneAsync(string phone, CancellationToken cToken);
         Task SuspendOrderAsync(Guid id, CancellationToken cToken);
-        
+
         Task<List<CustomerAddressResponse>> GetAddressesByCustomerIdAsync(Guid id, CancellationToken cToken);
-        Task<Guid> AddCustomerAddressAsync(Guid userId, CustomerAddressCreateRequest request, CancellationToken cToken);
-        Task ModifyCustomerAddressAsync(Guid addressId, CustomerAddressModifyRequest request, CancellationToken cToken);
-        Task DeleteCustomerAddress(Guid addressId, CancellationToken cToken);
+
+        Task<Guid> AddCustomerAddressAsync(Guid userId, UserRole role, CustomerAddressCreateRequest request,
+            CancellationToken cToken);
+
+        Task ModifyCustomerAddressAsync(Guid userId, UserRole role,Guid addressId, CustomerAddressModifyRequest request, CancellationToken cToken);
+        Task DeleteCustomerAddress(Guid userId, CustomerAddressDeleteRequest request, CancellationToken cToken);
         Task<string?> GetPaymentLinkAsync(Guid orderId, CancellationToken cToken);
     }
 }

@@ -1,6 +1,4 @@
 ﻿using DPBack.Domain.Models;
-using DPBack.Infrastructure.Entities;
-using DPBack.Infrastructure.Entities.Orders;
 using DPBack.Infrastructure.Entities.Products;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,14 +7,14 @@ namespace DPBack.Infrastructure.Contexts
 {
     public class OrderStoreDbContext(DbContextOptions<OrderStoreDbContext> options) : DbContext(options)
     {
-        public DbSet<OrderEntity> Orders { get; set; }
-        public DbSet<OrderItemEntity> OrderItems { get; set; }
-        public DbSet<OrderHistoryElementEntity> OrderStatusHistories { get; set; }
+        public DbSet<Order> Orders { get; set; }
+        public DbSet<OrderItem> OrderItems { get; set; }
+        public DbSet<OrderHistoryElement> OrderStatusHistories { get; set; }
 
         public DbSet<DeliveryTypeEntity> DeliveryOptions { get; set; }
-        public DbSet<CustomerEntity> Customers { get; set; }
-        public DbSet<CustomerAddressEntity> CustomerAddresses { get; set; }
-        public DbSet<OrderReceiptTaskEntity> OrderReceiptTasks { get; set; }
+        public DbSet<Customer> Customers { get; set; }
+        public DbSet<CustomerAddress> CustomerAddresses { get; set; }
+        public DbSet<OrderReceiptTask> OrderReceiptTasks { get; set; }
         public DbSet<PaymentObject> Payments { get; set; }
         public DbSet<OrderDraft> OrderDrafts { get; set; }
 
@@ -27,27 +25,26 @@ namespace DPBack.Infrastructure.Contexts
                 .StartsAt(10001)
                 .IncrementsBy(1);
 
-            modelBuilder
-                .Entity<OrderEntity>()
-                .Property(o => o.OrderNumber)
-                .HasDefaultValueSql("nextval('\"OrderNumbers\"')");
-            modelBuilder.Entity<OrderEntity>().HasIndex(x => x.DraftId).IsUnique();
-            modelBuilder
-                .Entity<OrderEntity>()
-                .Property(p => p.RowVersion)
-                .IsRowVersion()
-                .HasColumnName("xmin");
+            modelBuilder.Entity<Order>(b =>
+            {
+                b.Property(o => o.OrderNumber)
+                    .HasDefaultValueSql("nextval('\"OrderNumbers\"')");
+                b.HasOne(x => x.Draft).WithOne().HasForeignKey<Order>(x => x.DraftId);
+                b.Property(p => p.RowVersion)
+                    .IsRowVersion()
+                    .HasColumnName("xmin");
+            });
 
 
             modelBuilder
-                .Entity<CustomerEntity>()
+                .Entity<Customer>()
                 .HasIndex(x => x.Phone)
                 .IsUnique();
-            modelBuilder.Entity<OrderItemEntity>(builder =>
+            modelBuilder.Entity<OrderItem>(builder =>
             {
                 builder
                     .Property(x => x.Options)
-                    .HasColumnType("text");
+                    .HasColumnType("jsonb");
                 builder
                     .HasKey(x => x.Id);
                 builder
@@ -59,7 +56,7 @@ namespace DPBack.Infrastructure.Contexts
             });
 
 
-            modelBuilder.Entity<OrderReceiptTaskEntity>(builder =>
+            modelBuilder.Entity<OrderReceiptTask>(builder =>
             {
                 builder
                     .HasKey(o => o.Id);
@@ -70,7 +67,7 @@ namespace DPBack.Infrastructure.Contexts
                     .IsRequired()
                     .OnDelete(DeleteBehavior.Cascade);
             });
-            modelBuilder.Entity<OrderHistoryElementEntity>(builder =>
+            modelBuilder.Entity<OrderHistoryElement>(builder =>
             {
                 builder
                     .HasKey(x => x.Id);
@@ -80,14 +77,19 @@ namespace DPBack.Infrastructure.Contexts
                     .HasForeignKey(x => x.OrderId)
                     .IsRequired();
             });
-            modelBuilder.Entity<CustomerAddressEntity>(builder =>
+            modelBuilder.Entity<CustomerAddress>(builder =>
             {
                 builder
                     .HasKey(x => x.Id);
+                builder.Property(x => x.Id)
+                    .ValueGeneratedNever();
+
                 builder
                     .HasOne(x => x.Customer)
                     .WithMany(x => x.Addresses)
-                    .HasForeignKey(x => x.CustomerId).IsRequired();
+                    .HasForeignKey(x => x.CustomerId)
+                    .IsRequired()
+                    .OnDelete(DeleteBehavior.Cascade);
             });
             modelBuilder.Entity<PaymentObject>(builder =>
             {
@@ -110,6 +112,10 @@ namespace DPBack.Infrastructure.Contexts
                     {
                         x.CustomerId, x.IdempotencyKey
                     }).IsUnique();
+                b.HasOne(x => x.Customer)
+                    .WithMany()
+                    .HasForeignKey(x => x.CustomerId)
+                    .IsRequired();
             });
         }
     }

@@ -22,7 +22,41 @@ namespace DPBack.Infrastructure.Migrations.UserStoreDb
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("DPBack.Infrastructure.Entities.CustomerAddressEntity", b =>
+            modelBuilder.Entity("DPBack.Domain.Models.Customer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CompanyName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Nip")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Regon")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Customer");
+                });
+
+            modelBuilder.Entity("DPBack.Domain.Models.CustomerAddress", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -62,44 +96,10 @@ namespace DPBack.Infrastructure.Migrations.UserStoreDb
 
                     b.HasIndex("CustomerId");
 
-                    b.ToTable("Adresses");
+                    b.ToTable("Addresses");
                 });
 
-            modelBuilder.Entity("DPBack.Infrastructure.Entities.CustomerEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("CompanyName")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Email")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Nip")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Phone")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Regon")
-                        .HasColumnType("text");
-
-                    b.Property<Guid?>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("CustomerEntity");
-                });
-
-            modelBuilder.Entity("DPBack.Infrastructure.Entities.RefreshTokenEntity", b =>
+            modelBuilder.Entity("DPBack.Domain.Models.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -125,7 +125,7 @@ namespace DPBack.Infrastructure.Migrations.UserStoreDb
                     b.ToTable("RefreshTokens");
                 });
 
-            modelBuilder.Entity("DPBack.Infrastructure.Entities.UserEntity", b =>
+            modelBuilder.Entity("DPBack.Domain.Models.User", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -154,9 +154,9 @@ namespace DPBack.Infrastructure.Migrations.UserStoreDb
                     b.ToTable("Users");
                 });
 
-            modelBuilder.Entity("DPBack.Infrastructure.Entities.CustomerAddressEntity", b =>
+            modelBuilder.Entity("DPBack.Domain.Models.CustomerAddress", b =>
                 {
-                    b.HasOne("DPBack.Infrastructure.Entities.CustomerEntity", "Customer")
+                    b.HasOne("DPBack.Domain.Models.Customer", "Customer")
                         .WithMany("Addresses")
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -165,9 +165,9 @@ namespace DPBack.Infrastructure.Migrations.UserStoreDb
                     b.Navigation("Customer");
                 });
 
-            modelBuilder.Entity("DPBack.Infrastructure.Entities.RefreshTokenEntity", b =>
+            modelBuilder.Entity("DPBack.Domain.Models.RefreshToken", b =>
                 {
-                    b.HasOne("DPBack.Infrastructure.Entities.UserEntity", "User")
+                    b.HasOne("DPBack.Domain.Models.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -176,7 +176,7 @@ namespace DPBack.Infrastructure.Migrations.UserStoreDb
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("DPBack.Infrastructure.Entities.CustomerEntity", b =>
+            modelBuilder.Entity("DPBack.Domain.Models.Customer", b =>
                 {
                     b.Navigation("Addresses");
                 });

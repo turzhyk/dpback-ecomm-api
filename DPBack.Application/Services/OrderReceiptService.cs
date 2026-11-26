@@ -7,15 +7,14 @@ using Microsoft.Extensions.Options;
 
 namespace DPBack.Application.Services;
 
-public class OrderReceiptService(IOrdersRepository repo, IReceiptGenerator generator, IOptions<CompanyOptions> companyOptions) : IReceiptService
+public class OrderReceiptService(IOrdersRepository repo, IReceiptGenerator generator, IOptions<CompanyOptions> companyOptions, TimeProvider time) : IReceiptService
 {
     private readonly CompanyOptions _companyOptions = companyOptions.Value;
     public async Task<Guid> CreateReceiptTaskAsync(Guid orderId, CancellationToken cToken)
     {
-        var result = await repo.CreateOrderReceiptTaskAsync(new OrderReceiptTask
-        {
-            Id = Guid.NewGuid(), CreatedAt = DateTime.UtcNow, OrderId = orderId, Status = OrderReceiptStatus.Pending
-        }, cToken);
+        var now = time.GetUtcNow().UtcDateTime;
+        var receiptTask = OrderReceiptTask.Create(orderId, now);
+        var result = await repo.AddOrderReceiptTaskAsync(receiptTask, cToken);
         return result;
     }
 
